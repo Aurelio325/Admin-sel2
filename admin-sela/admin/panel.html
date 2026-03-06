@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Админ‑панель</title>
+</head>
+<body>
+
+<h2>Админ‑панель — Обращения</h2>
+
+<button id="logout">Выйти</button>
+
+<h3>Сортировка</h3>
+<button id="sortDateNew">По дате (новые → старые)</button>
+<button id="sortDateOld">По дате (старые → новые)</button>
+<button id="sortFio">По ФИО (А → Я)</button>
+<button id="sortStatus">По статусу</button>
+
+<br><br>
+
+<table border="1" cellpadding="5" cellspacing="0">
+    <thead>
+        <tr>
+            <th>ФИО</th>
+            <th>Телефон</th>
+            <th>Категория</th>
+            <th>Текст</th>
+            <th>Дата</th>
+            <th>Статус</th>
+            <th>Действия</th>
+        </tr>
+    </thead>
+    <tbody id="appealsTable"></tbody>
+</table>
+
+<script type="module">
+   
+    if (localStorage.getItem("admin") !== "true") {
+        window.location.href = "login.html";
+    }
+
+    document.getElementById("logout").onclick = () => {
+        localStorage.removeItem("admin");
+        window.location.href = "login.html";
+    };
+
+    import { db } from "../js/firebase.js";
+    import { collection, getDocs, updateDoc, deleteDoc, doc } 
+        from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const table = document.getElementById("appealsTable");
+    let appeals = []; 
+
+    async function loadAppeals() {
+        const querySnapshot = await getDocs(collection(db, "appeals"));
+        appeals = [];
+
+        querySnapshot.forEach((docSnap) => {
+            appeals.push({
+                id: docSnap.id,
+                ...docSnap.data()
+            });
+        });
+
+        renderTable();
+    }
+
+    function renderTable() {
+        table.innerHTML = "";
+
+        appeals.forEach((data) => {
+            const tr = document.createElement("tr");
+
+            tr.innerHTML = `
+                <td>${data.fio}</td>
+                <td>${data.phone}</td>
+                <td>${data.category}</td>
+                <td>${data.text}</td>
+                <td>${new Date(data.date).toLocaleString()}</td>
+                <td>${data.status}</td>
+                <td>
+                    <button class="work">В работе</button>
+                    <button class="done">Выполнено</button>
+                    <button class="delete">Удалить</button>
+                </td>
+            `;
+
+            tr.querySelector(".work").onclick = async () => {
+                await updateDoc(doc(db, "appeals", data.id), { status: "work" });
+                loadAppeals();
+            };
+
+            tr.querySelector(".done").onclick = async () => {
+                await updateDoc(doc(db, "appeals", data.id), { status: "done" });
+                loadAppeals();
+            };
+
+            tr.querySelector(".delete").onclick = async () => {
+                await deleteDoc(doc(db, "appeals", data.id));
+                loadAppeals();
+            };
+
+            table.appendChild(tr);
+        });
+    }
+
+    
+
+    document.getElementById("sortDateNew").onclick = () => {
+        appeals.sort((a, b) => new Date(b.date) - new Date(a.date));
+        renderTable();
+    };
+
+    document.getElementById("sortDateOld").onclick = () => {
+        appeals.sort((a, b) => new Date(a.date) - new Date(b.date));
+        renderTable();
+    };
+
+    document.getElementById("sortFio").onclick = () => {
+        appeals.sort((a, b) => a.fio.localeCompare(b.fio));
+        renderTable();
+    };
+
+    document.getElementById("sortStatus").onclick = () => {
+        const order = { "new": 1, "work": 2, "done": 3 };
+        appeals.sort((a, b) => order[a.status] - order[b.status]);
+        renderTable();
+    };
+
+    loadAppeals();
+</script>
+
+</body>
+</html>
